@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Phone GPS Sender</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+<body style="text-align:center;font-family:Arial">
+
+<h2>📱 Phone GPS</h2>
+<button onclick="start()">Start Sending</button>
+
+<p id="status">Waiting...</p>
+
+<script>
+const SERVER_URL =
+  "https://bus-tracker-production-9e41.up.railway.app/update";
+
+function start() {
+  if (!navigator.geolocation) {
+    alert("GPS not supported");
+    return;
+  }
+
+  setInterval(() => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+
+        document.getElementById("status").innerHTML =
+          "Lat: " + lat + "<br>Lng: " + lng;
+
+        fetch(SERVER_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ lat, lng })
+        })
+        .then(res => res.json())
+        .then(data => console.log("Server:", data))
+        .catch(err => alert("SEND ERROR: " + err));
+      },
+      (err) => alert("GPS ERROR: " + err.message),
+      { enableHighAccuracy: true }
+    );
+  }, 5000);
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Live Bus Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+
+    #info {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: white;
+      padding: 12px;
+      border-radius: 10px;
+      box-shadow: 0 0 12px rgba(0,0,0,0.3);
+      z-index: 1000;
+      max-width: 90%;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<div id="info">
+  <b>📱 Device:</b> Bus Driver Phone<br>
+  <b>📍 Location:</b> Waiting for location...<br>
+  <b>🌐 Latitude:</b> --<br>
+  <b>🌐 Longitude:</b> --
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+  // 1️⃣ Map layers
+  const streetMap = L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { attribution: "© OpenStreetMap" }
+  );
+
+  const satelliteMap = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { attribution: "© ESRI Satellite" }
+  );
+
+  // 2️⃣ Initialize map
+  const map = L.map("map", {
+    center: [0, 0],
+    zoom: 16,
+    layers: [streetMap]
+  });
+
+  // 3️⃣ Map toggle control
+  L.control.layers(
+    {
+      "🗺️ Default Map": streetMap,
+      "🛰️ Satellite View": satelliteMap
+    }
+  ).addTo(map);
+
+  // 4️⃣ Bus icon
+  const busIcon = L.icon({
+    iconUrl: "https://cdn-icons-png.flaticon.com/512/3448/3448339.png",
+    iconSize: [45, 45],
+    iconAnchor: [22, 22]
+  });
+
+  // 5️⃣ Marker
+  const marker = L.marker([0, 0], { icon: busIcon }).addTo(map);
+
+  // 6️⃣ Convert lat/lng to address
+  async function decodeLatLng(lat, lng) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+      );
+      const data = await res.json();
+      return data.display_name || "Unknown location";
+    } catch {
+      return "Address not available";
+    }
+  }
+
+  // 7️⃣ Fetch live location
+  async function updateBusLocation() {
+    try {
+      const res = await fetch(
+        "https://bus-tracker-production-9e41.up.railway.app/location"
+      );
+      const data = await res.json();
+
+      if (data.lat && data.lng) {
+        marker.setLatLng([data.lat, data.lng]);
+        map.setView([data.lat, data.lng], 17);
+
+        const address = await decodeLatLng(data.lat, data.lng);
+
+        marker.bindPopup(`
+          <b>🚌 Bus Location</b><br>
+          📍 ${address}<br>
+          🌐 Lat: ${data.lat}<br>
+          🌐 Lng: ${data.lng}
+        `);
+
+        document.getElementById("info").innerHTML = `
+          <b>📱 Device:</b> Bus Driver Phone<br>
+          <b>📍 Location:</b> ${address}<br>
+          <b>🌐 Latitude:</b> ${data.lat}<br>
+          <b>🌐 Longitude:</b> ${data.lng}
+        `;
+      }
+    } catch (err) {
+      console.error("Error fetching location:", err);
+    }
+  }
+
+  // 8️⃣ Update every 3 seconds
+  setInterval(updateBusLocation, 3000);
+</script>
+
+</body>
+</html>
